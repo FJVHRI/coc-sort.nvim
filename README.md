@@ -58,7 +58,9 @@ opts = {
 
 可用 `frequency_path` 覆盖。词频防抖写入、保留待保存计数，合并磁盘上其他会话的更新。使用插件锁避免多个 coc-sort 会话同时写入；不使用相同锁的其他插件仍可能并发冲突。无效 JSON 不会被覆盖；若进程异常退出后留下锁目录，先关闭其他写入会话，再检查并清理该词频文件旁的 `.coc-sort-lock` 目录。
 
-词典默认提供 data/10k.txt，可在源 opts 中设置 dictionary_files（多个路径）、case_insensitive、max_items 和 min_length。词典分别缓存、支持文件更新，缺失文件不影响其他词典。
+词典默认提供 data/10k.txt，可在源 opts 中设置 dictionary_files（多个路径）、case_insensitive、max_items 和 min_length。词典分别建立有序索引、二分匹配前缀，宽前缀使用限量堆，仅返回配置上限内最好的候选。每个词典源默认缓存最近 64 种前缀（可用 `cache_size = 0` 关闭、最大 256）；词频与词典文件变化会自动失效，返回给 Blink 的候选始终重新创建。
+
+自适应模式在 Blink 复用 LSP 候选时也会按当前关键词重新区分精确、前缀和模糊匹配，词频更新不再依赖再次 transform。使用 `:CocSortStats` 查看词频、排序模式和词典缓存命中等实时统计。
 
 ## 测试与原生引擎
 
@@ -66,9 +68,10 @@ opts = {
 bash scripts/build-native.sh             # 可选 C 引擎
 nvim -u NONE -i NONE --headless -l tests/run.lua
 python3 tests/blink-integration.py --blink ~/.local/share/nvim/lazy/blink.cmp
+nvim -u NONE -i NONE --headless -l tests/benchmark.lua
 ```
 
-C 子进程仍是独立可选实验接口，默认 blink 排序不调用它，因此没有 C 必装依赖。不能假定跨进程排序比 blink 本身的 Rust 模糊匹配快。
+C 子进程仍是独立可选实验接口，默认 blink 排序不调用它，因此没有 C 必装依赖。不能假定跨进程排序比 blink 本身的 Rust 模糊匹配快。实测性能与条件见 [benchmark notes](docs/benchmark.md)。
 
 ## English summary
 

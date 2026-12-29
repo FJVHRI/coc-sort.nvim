@@ -9,6 +9,7 @@ local defaults = {
 }
 local base, pending = {}, {}
 local stamp, checked, timer = nil, nil, nil
+local revision = 0
 
 local function stat_stamp()
   local st = uv.fs_stat(CFG.path)
@@ -39,7 +40,7 @@ function M.reload(force)
   local current = stat_stamp()
   if force or current ~= stamp then
     local disk = read()
-    if disk then base, stamp = disk, current end
+    if disk then base, stamp = disk, current; revision = revision + 1 end
   end
 end
 
@@ -59,6 +60,7 @@ local function save()
     if vim.fn.writefile({ encoded }, tmp) ~= 0 then return false end
     if not uv.fs_rename(tmp, CFG.path) then return false end
     base, pending, stamp = disk, {}, stat_stamp()
+    revision = revision + 1
     return true
   end)
   if not saved or not ok then uv.fs_unlink(tmp) end
@@ -85,6 +87,7 @@ function M.count(word)
   M.reload()
   local key = word:lower()
   pending[key] = (pending[key] or 0) + 1
+  revision = revision + 1
   schedule_save()
 end
 
@@ -95,6 +98,7 @@ function M.setup(opts)
     base, pending, stamp, checked = {}, {}, nil, nil
   end
   CFG = new
+  revision = revision + 1
   M.reload(true)
   local group = vim.api.nvim_create_augroup("coc-sort-frequency", { clear = true })
   vim.api.nvim_create_autocmd("VimLeavePre", {
@@ -115,7 +119,8 @@ function M.stats()
   local all = vim.tbl_extend("force", base, pending)
   return { entries = vim.tbl_count(all), pending = vim.tbl_count(pending) }
 end
-function M._set(map) base, pending = vim.deepcopy(map or {}), {} end
+function M.revision() return revision end
+function M._set(map) base, pending = vim.deepcopy(map or {}), {}; revision = revision + 1 end
 function M._flush() return save() end
 
 CFG = vim.deepcopy(defaults)
