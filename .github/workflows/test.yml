@@ -1,0 +1,16 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  neovim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Neovim stable
+        run: |
+          curl --fail --location --silent --show-error https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz -o "${RUNNER_TEMP}/nvim.tar.gz"
+          tar -xzf "${RUNNER_TEMP}/nvim.tar.gz" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+      - run: bash scripts/build-native.sh
+      - run: nvim -u NONE -i NONE --headless -l tests/run.lua
